@@ -1,3 +1,5 @@
 ifcopenshell
-shapely>=2.0
+pye57
 numpy
+shapely
+matplotlib

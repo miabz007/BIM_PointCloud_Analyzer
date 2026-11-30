@@ -1,0 +1,37 @@
+{
+  "project_name": "New_Project",
+  "created_at": null,
+  "inputs": {
+    "ifc_file": "",
+    "e57_file": ""
+  },
+  "ifc": {
+    "target_storey": null,
+    "geometry_mode": "world_coordinates",
+    "minimum_upward_normal_z": 0.2
+  },
+  "point_cloud": {
+    "scan_selection": "all",
+    "crop_buffer_m": 0.5,
+    "processing_mode": "sequential",
+    "chunk_size": 250000
+  },
+  "analysis": {
+    "grid_size_m": 0.1,
+    "distance_thresholds_mm": [
+      30,
+      50,
+      100,
+      150
+    ],
+    "primary_threshold_mm": 50,
+    "strong_minimum_points": 5,
+    "weak_minimum_points": 1
+  },
+  "registration_qa": {
+    "enabled": true,
+    "sample_points_per_scan": 10000,
+    "random_seed": 20261125
+  },
+  "inspection": {}
+}
