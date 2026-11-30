@@ -1,0 +1,6 @@
+# Virtual environment
+.venv/
+venv/
+
+# Project files to ignore
+input/
