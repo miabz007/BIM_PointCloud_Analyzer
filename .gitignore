@@ -4,3 +4,22 @@ venv/
 
 # Project files to ignore
 input/
+output/NTU_N1_B4/B4_ifcspace_audit_summary.json
+output/NTU_N1_B4/B4_ifcspace_inventory.csv
+output/NTU_N1_B4/grid/grid_mask_summary.json
+output/NTU_N1_B4/grid/target_footprint.geojson
+output/NTU_N1_B4/grid/target_grid_mask.csv
+output/NTU_N1_B4/space_reconciliation_20261201_112102/schedule_reconciliation.csv
+output/NTU_N1_B4/space_reconciliation_20261201_112102/space_footprints.geojson
+output/NTU_N1_B4/space_reconciliation_20261201_112102/space_inventory.csv
+output/NTU_N1_B4/space_reconciliation_20261201_112102/space_reconciliation_20261201_112102.zip
+output/NTU_N1_B4/space_reconciliation_20261201_112102/space_reconciliation_summary.json
+output/NTU_N1_B4/space_reconciliation_20261201_112102/space_slab_overlap.csv
+output/NTU_N1_B4/space_reconciliation_20261201_112102/unmatched_ifc_spaces.csv
+output/NTU_N1_B4/surface/surface_classification.csv
+output/NTU_N1_B4/surface/N4/ifc/element_inventory.csv
+output/NTU_N1_B4/grid/grid_mask_summary.json
+output/NTU_N1_B4/grid/target_footprint.geojson
+output/NTU_N1_B4/grid/target_grid_mask.csv
+output/NTU_N1_B4/surface/surface_classification.csv
+output/NTU_N1_B4/surface/N4/ifc/element_inventory.csv
