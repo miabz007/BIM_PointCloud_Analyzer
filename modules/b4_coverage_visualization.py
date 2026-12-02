@@ -349,6 +349,13 @@ def create_primary_coverage_map(rows, output_folder):
 
 
 def create_redundancy_map(rows, output_folder):
+    """
+    Creates the scan-redundancy map with an external area summary legend.
+
+    The plotted grid cells, category colours, coordinates, and map limits
+    are unchanged. The figure canvas is widened to place the legend beside
+    the map rather than over the map.
+    """
     categories = [
         "ZERO_SCANS",
         "ONE_SCAN",
@@ -370,15 +377,93 @@ def create_redundancy_map(rows, output_folder):
         "5+ contributing scans"
     ]
 
-    save_categorical_map(
-        rows,
-        output_folder / "02_scan_redundancy_50mm.png",
-        "B4 Target Floor — Scan Redundancy at 50 mm",
-        "scan_redundancy",
-        categories,
-        colors,
-        labels
+    target_rows = [
+        row for row in rows
+        if row["target_area_m2"] > 0
+    ]
+
+    target_floor_area = sum(
+        row["target_area_m2"] for row in target_rows
     )
+
+    category_areas = {
+        category: sum(
+            row["target_area_m2"]
+            for row in target_rows
+            if row["scan_redundancy"] == category
+        )
+        for category in categories
+    }
+
+    # Reserve a separate panel on the right. No legend or statistics are
+    # drawn over the map itself.
+    fig = plt.figure(figsize=(16, 10))
+    ax = fig.add_axes([0.07, 0.10, 0.66, 0.82])
+
+    for category, color in zip(categories, colors):
+        selected = [
+            row for row in rows
+            if row["scan_redundancy"] == category
+            and row["target_area_m2"] > 0
+        ]
+
+        if not selected:
+            continue
+
+        ax.scatter(
+            [row["x"] for row in selected],
+            [row["y"] for row in selected],
+            s=7,
+            marker="s",
+            c=color,
+            linewidths=0,
+            rasterized=True
+        )
+
+    make_base_axes(
+        ax,
+        rows,
+        "B4 Target Floor — Scan Redundancy at 50 mm"
+    )
+
+    legend_items = []
+    for category, color, label in zip(categories, colors, labels):
+        area = category_areas[category]
+        percentage = (
+            area / target_floor_area * 100
+            if target_floor_area else 0.0
+        )
+        legend_items.append(
+            Patch(
+                facecolor=color,
+                label=(
+                    f"{label} — "
+                    f"{area:,.2f} m²  ({percentage:.2f}%)"
+                )
+            )
+        )
+
+    legend = ax.legend(
+        handles=legend_items,
+        title=(
+            "SCAN REDUNDANCY — 50 mm"
+            f"Target floor area: {target_floor_area:,.2f} m²"
+        ),
+        loc="upper left",
+        bbox_to_anchor=(1.035, 1.0),
+        borderaxespad=0,
+        framealpha=0.98,
+        fontsize=9,
+        title_fontsize=10,
+        labelspacing=1.35,
+        handlelength=1.5,
+        handletextpad=0.8
+    )
+    legend.get_frame().set_linewidth(0.8)
+
+    output_path = output_folder / "02_scan_redundancy_50mm.png"
+    fig.savefig(output_path, dpi=DPI, facecolor="white")
+    plt.close(fig)
 
 
 def create_sensitivity_maps(rows, output_folder):
