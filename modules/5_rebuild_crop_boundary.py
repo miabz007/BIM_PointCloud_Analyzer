@@ -85,7 +85,7 @@ def main():
 
     messagebox.showinfo(
         "Rebuild floor crop boundary",
-        "Select the existing floor_surface_mesh.npz, then the Phase 4 classification CSV.\n"
+        "Select the existing floor_surface_mesh.npz, then the surface_classification CSV.\n"
         "The E57 is not opened or modified."
     )
 
@@ -97,7 +97,7 @@ def main():
         return
 
     class_path = choose_file(
-        "Select Phase 4 classification CSV (include_in_target decisions)",
+        "Select surface_classification CSV (include_in_target decisions)",
         [("CSV files", "*.csv"), ("All files", "*.*")]
     )
     if not class_path:

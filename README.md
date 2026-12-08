@@ -1,70 +1,127 @@
-# BIM PointCloud Analyzer — Phase 5: Space Reconciliation
+# BIM PointCloud Analyzer — Two-Run Workflow
 
-This is a reusable, separate validation stage for comparing IFC `IfcSpace` geometry and IFC area properties with an approved room-area schedule. It can optionally compare space footprints with the Phase 2 slab-footprint GeoJSON.
+This package adds a master launcher around the existing IFC and E57 processing modules. The processing algorithms remain separate modules; `main.py` runs them in the correct order and supplies their file paths automatically.
 
-## Install
+## Requirements
 
-Use the same Python environment as the analyzer (Python 3.10+ recommended):
+- Windows 10/11
+- Python 3.10 or newer
+- A working virtual environment at `.venv`
+- Original IFC and E57 files accessible at their saved paths
 
-```bash
-py -m pip install -r requirements.txt
+Install the packages in the project's virtual environment:
+
+```powershell
+cd E:\BIM_PointCloud_Analyzer
+.venv\Scripts\Activate.ps1
+py -m pip install --upgrade pip
+py -m pip install numpy ifcopenshell shapely pye57 matplotlib
 ```
 
-If you use a virtual environment, activate it first.
+The E57 crop uses Shapely 2 functionality (`contains_xy`).
 
-## Run
+## Start the application
 
-```bash
-py modules/space_reconciliation.py
+Double-click `RUN_ANALYZER.bat`, or run:
+
+```powershell
+cd E:\BIM_PointCloud_Analyzer
+.venv\Scripts\Activate.ps1
+python main.py
 ```
 
-The program asks you to:
-1. Select an IFC file.
-2. Select an output folder.
-3. Select an approved area schedule CSV (Cancel if you only want the IFC space inventory).
-4. Optionally select the Phase 2 `floor_element_footprints.geojson` (Cancel to skip the space/slab overlap report).
-5. Select the building storey.
+The launcher offers two stages.
 
-All outputs are written to a new timestamped subfolder. Input IFC, schedule and GeoJSON files are read-only.
+## Run 1 — IFC preparation and classification
 
-## Approved schedule CSV format
+1. Choose **RUN 1**.
+2. Select the parent folder where the project workspace should be created.
+3. Enter a project name.
+4. Select the IFC file and original E57 file.
+5. In the terminal, select the IFC storey number.
+6. Accept the default element class (`IfcSlab`) and upward normal threshold (`0.2`) by pressing Enter, or enter other values if required.
+7. The launcher runs:
+   - `modules/1_ifc_processor.py`
+   - `modules/2_surface_classifier.py`
+8. Open `classification/surface_classification.csv` in Excel or another CSV editor.
+9. Review every row and set `include_in_target` to `TRUE` or `FALSE`. Save the CSV.
 
-Required exact column names:
+The classification generator intentionally leaves all inclusion decisions blank. It does not automatically approve floor elements.
 
-```csv
-room_number,room_name,approved_area_m2
-N4.1-B4-08B,SURFACE ENGINEERING LAB,18.67
-N4.1-B4-09B,DISCUSSION ROOM,14.07
+## Run 2 — E57 coverage analysis
+
+1. Launch `main.py` again and choose **RUN 2**.
+2. Select the project's `project_config.json`.
+3. The launcher validates the classification decisions and checks that every TRUE element has usable extracted geometry.
+4. It then runs:
+   - `modules/4_grid_processor.py` — creates the current target mask and approved/excluded IFC geometry layers.
+   - `modules/6_e57_crop.py` — crops the original E57 to the approved target footprint plus the configured buffer.
+   - `modules/7_target_surface_calibration.py` — recalculates point-cloud results using the newly generated target mask and selected IFC mesh.
+   - `modules/8_coverage_visualization.py` — validates that the calibration and target mask grids/areas match, then generates the maps and reports.
+
+The launcher passes exact paths between modules. You do not need to select the same files repeatedly.
+
+## Project folder layout
+
+```text
+Project_Name/
+├── project_config.json
+├── ifc/
+│   ├── floor_surface_mesh.npz
+│   ├── element_inventory.csv
+│   ├── floor_element_footprints.geojson
+│   └── ifc_extraction_summary.json
+├── classification/
+│   └── surface_classification.csv
+├── coverage/
+│   └── target_grid/
+│       ├── target_grid_mask.csv
+│       ├── target_footprint.geojson
+│       ├── approved_target_elements.geojson
+│       ├── excluded_elements.geojson
+│       └── element_classification_geometry_audit.csv
+├── processed_scans/
+│   └── e57_cropped/
+│       ├── scan_XXX_xyz.npy
+│       ├── crop_summary.json
+│       └── target_surface_calibration_*.csv
+├── results/
+│   └── spatial_qa_YYYYMMDD_HHMMSS/
+└── logs/
+    └── pipeline.log
 ```
 
-Use numeric square metres without the `m²` suffix. The included template contains three sample rows from the supplied approved-plan screenshots; replace or extend these with the full schedule before using it for a complete comparison. Do not treat the sample as a complete approved schedule.
+The source IFC and E57 are not copied into the workspace. Their original absolute paths are stored in `project_config.json`; keep those source files available.
 
-## Outputs
+## Important safeguards
 
-- `space_inventory.csv`: one row per extracted IfcSpace, with identity, geometry-derived projected footprint area, triangle counts and any discoverable IFC area properties.
-- `space_footprints.geojson`: projected 2D footprint for each space, in the IFC project coordinate system.
-- `schedule_reconciliation.csv`: schedule-to-IfcSpace matching, area differences and match status.
-- `unmatched_ifc_spaces.csv`: IFC spaces not matched to the schedule.
-- `space_slab_overlap.csv`: optional 2D overlap of each IfcSpace footprint with the union of Phase 2 slab footprints.
-- `space_reconciliation_summary.json`: run metadata, counts, totals and limitations.
-- `geometry_failures.csv`: created only if any geometry extraction fails.
+- Run 2 refuses blank or invalid TRUE/FALSE decisions.
+- Run 2 refuses TRUE elements with failed/empty geometry.
+- Run 2 rebuilds the target grid before recalibration. It does not reuse an old calibration CSV.
+- The visualization module retains its strict cell-by-cell target-area validation.
+- If the approved target boundary changes, the old E57 crop folder is renamed and retained; a fresh crop is generated. If the approved boundary hash, E57 file signature and crop buffer are unchanged, the existing crop is reused to avoid rereading a large E57 unnecessarily.
+- A failed module stops the pipeline. Later modules are not run on incomplete outputs.
+- Module output and error messages are written to `logs/pipeline.log` and shown in the terminal.
 
-## Matching rules
+## Current pilot settings and limitations
 
-1. Normalized exact room number.
-2. If a room number is duplicated, normalized exact room name is used to disambiguate.
-3. If no room-number match exists, a unique normalized room-name match is allowed.
-4. Ambiguous or missing matches are explicitly flagged. The tool does not silently choose one.
+- Grid resolution: 100 mm. The calibration and visualization modules currently use a fixed 0.1 m grid; do not change only the grid processor setting.
+- E57 crop buffer: 0.5 m.
+- Distance thresholds: 30, 50, 100 and 150 mm.
+- Primary reporting threshold: 50 mm.
+- Default IFC class: `IfcSlab`.
+- Default upward-facing normal threshold: 0.2.
+- The workflow does not automatically align or register IFC and E57 coordinates. Confirm that the coordinate systems and registration are compatible before interpreting coverage results.
+- A missing floor return is not proof that the floor was never scanned; furniture and other obstructions can occlude the surface.
+- The results are point-cloud floor-surface proximity/coverage indicators, not an approved GFA measurement.
 
-## Important interpretation notes
+## Other modules
 
-- `ifc_geometric_footprint_m2` is derived from near-horizontal mesh triangles projected onto XY and unioned. It is a geometric footprint, not automatically the approved net area, gross area or GFA.
-- IFC area properties are listed separately. Their exact property names and semantics vary by authoring/export workflow.
-- A difference between approved schedule area and projected footprint may arise from different measurement conventions, wall/finish boundaries, openings, room-bounding settings, geometry representation or model revision. This report does not decide which convention is correct.
-- The optional space/slab report is 2D projected overlap only. It does not prove a slab belongs to a room or that the area is eligible for GFA.
-- The script uses directly contained IfcSpace objects for the selected IfcBuildingStorey. Unusual IFC spatial containment may need an additional relationship traversal.
-- No coordinate-system conversion, scan registration, point-cloud visibility or occlusion analysis is performed in this phase.
+The package retains additional standalone tools such as IFC floorplan review, crop-boundary rebuilding, point-cloud/IFC grid overlay, scan-registration QA and space reconciliation. They are not part of the default two-run coverage pipeline because they are supplementary QA workflows.
 
-## Reuse on another project
 
-Use the same script with any IFC that contains `IfcBuildingStorey` and `IfcSpace` entities. Provide that project's approved schedule in the required CSV format. The script does not contain hardcoded storey names, room IDs, project coordinates or project-specific paths.
+## Interactive floor-plan classification review
+
+Run 1 now automatically opens `modules/3_ifc_floorplan_review.py` after IFC extraction and classification generation. The review window shows the IFC element footprints and lets you select an element from the list or click its footprint. Use **Approve TRUE** or **Exclude FALSE** to update `classification/surface_classification.csv`. The map uses green for TRUE, red for FALSE, and amber for pending. Elements without usable extracted geometry cannot be approved TRUE.
+
+Use **Save progress** to save partial decisions. If review is incomplete when you close the window, launch `main.py` again and choose **CONTINUE | Floor-plan classification review**, then select the project's `project_config.json`. Run 2 will reject blank or invalid decisions.

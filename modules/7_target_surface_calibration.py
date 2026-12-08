@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import os
 import traceback
 from collections import defaultdict
 from datetime import datetime
@@ -771,7 +772,7 @@ def main():
             "Select the four inputs required for recalibration."
         )
 
-        classification_path = choose_file(
+        classification_path = os.environ.get("BPA_CAL_CLASSIFICATION") or choose_file(
             "Select target  _surface_classification.csv",
             [("CSV files", "*.csv")]
         )
@@ -779,7 +780,7 @@ def main():
         if not classification_path:
             return
 
-        mesh_path = choose_file(
+        mesh_path = os.environ.get("BPA_CAL_MESH") or choose_file(
             "Select target_floor_surface_mesh.npz",
             [("NPZ files", "*.npz")]
         )
@@ -787,7 +788,7 @@ def main():
         if not mesh_path:
             return
 
-        mask_path = choose_file(
+        mask_path = os.environ.get("BPA_CAL_MASK") or choose_file(
             "Select target_grid_mask.csv",
             [("CSV files", "*.csv")]
         )
@@ -795,7 +796,7 @@ def main():
         if not mask_path:
             return
 
-        scan_folder = choose_folder(
+        scan_folder = os.environ.get("BPA_CAL_SCAN_FOLDER") or choose_folder(
             "Select folder containing scan_*_xyz.npy files"
         )
 
@@ -974,6 +975,7 @@ def main():
             "Target Surface Calibration Error",
             f"{exc}\n\nSee the console for the full traceback."
         )
+        raise
 
     finally:
         root.destroy()

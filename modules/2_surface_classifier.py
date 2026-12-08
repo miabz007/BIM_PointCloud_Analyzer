@@ -9,12 +9,16 @@ belong in target floor coverage: include_in_target is left blank until reviewed.
 from pathlib import Path
 import csv
 import json
+import os
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from collections import Counter
 
 
 def choose_file():
+    configured = os.environ.get("BPA_INVENTORY_CSV")
+    if configured:
+        return Path(configured)
     root = tk.Tk()
     root.withdraw()
     value = filedialog.askopenfilename(
@@ -26,6 +30,9 @@ def choose_file():
 
 
 def choose_folder():
+    configured = os.environ.get("BPA_CLASSIFICATION_OUTPUT_DIR")
+    if configured:
+        return Path(configured)
     root = tk.Tk()
     root.withdraw()
     value = filedialog.askdirectory(title="Select output folder for classification")

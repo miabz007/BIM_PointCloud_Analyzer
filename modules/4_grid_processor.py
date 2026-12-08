@@ -3,7 +3,7 @@ Requires Phase 2 floor_element_footprints.geojson and Phase 3 surface_classifica
 Only explicit TRUE/YES/1 inclusion decisions are accepted; blanks stop processing.
 """
 from pathlib import Path
-import csv, json, math, traceback
+import csv, json, math, traceback, os
 import tkinter as tk
 from tkinter import filedialog, simpledialog, messagebox
 from shapely.geometry import shape, box, mapping
@@ -155,13 +155,14 @@ def build_mask(boundary, target, size, outdir, class_path, geo_path, approved_co
 def main():
     root=tk.Tk(); root.withdraw()
     try:
-        cp=filedialog.askopenfilename(title='Select reviewed surface_classification.csv',filetypes=[('CSV','*.csv')])
+        cp=os.environ.get('BPA_GRID_CLASSIFICATION') or filedialog.askopenfilename(title='Select reviewed surface_classification.csv',filetypes=[('CSV','*.csv')])
         if not cp: return
-        gp=filedialog.askopenfilename(title='Select floor_element_footprints.geojson',filetypes=[('GeoJSON','*.geojson *.json')])
+        gp=os.environ.get('BPA_GRID_FOOTPRINTS') or filedialog.askopenfilename(title='Select floor_element_footprints.geojson',filetypes=[('GeoJSON','*.geojson *.json')])
         if not gp: return
-        od=filedialog.askdirectory(title='Select output folder')
+        od=os.environ.get('BPA_GRID_OUTPUT_DIR') or filedialog.askdirectory(title='Select output folder')
         if not od: return
-        size=simpledialog.askfloat('Grid resolution','Grid size in metres:',initialvalue=0.1,minvalue=0.01,maxvalue=2.0)
+        configured_size=os.environ.get('BPA_GRID_SIZE_M')
+        size=float(configured_size) if configured_size else simpledialog.askfloat('Grid resolution','Grid size in metres:',initialvalue=0.1,minvalue=0.01,maxvalue=2.0)
         if size is None: return
         cp,gp,od=Path(cp),Path(gp),Path(od); od.mkdir(parents=True,exist_ok=True)
         approved=read_classification(cp)

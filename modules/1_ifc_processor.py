@@ -15,6 +15,7 @@ from pathlib import Path
 import csv
 import json
 import math
+import os
 import tkinter as tk
 from tkinter import filedialog, messagebox
 
@@ -39,6 +40,9 @@ WRITE_PER_ELEMENT_FOOTPRINTS = True
 
 
 def choose_file(title, filetypes):
+    configured = os.environ.get("BPA_IFC_PATH")
+    if configured:
+        return Path(configured)
     root = tk.Tk()
     root.withdraw()
     path = filedialog.askopenfilename(title=title, filetypes=filetypes)
@@ -47,6 +51,9 @@ def choose_file(title, filetypes):
 
 
 def choose_folder(title):
+    configured = os.environ.get("BPA_IFC_OUTPUT_DIR")
+    if configured:
+        return Path(configured)
     root = tk.Tk()
     root.withdraw()
     path = filedialog.askdirectory(title=title)
@@ -94,6 +101,13 @@ def choose_storey(storeys):
         elev = row["elevation_m"]
         elev_text = f"{elev:.3f} m" if elev is not None else "elevation unknown"
         print(f"  {i:>2}. {row['name']} | #{row['entity_id']} | {elev_text}")
+
+    configured_index = os.environ.get("BPA_IFC_STOREY_INDEX")
+    if configured_index:
+        index = int(configured_index)
+        if 1 <= index <= len(storeys):
+            return storeys[index - 1]
+        raise ValueError(f"BPA_IFC_STOREY_INDEX must be between 1 and {len(storeys)}")
 
     while True:
         raw = input("\nEnter the storey number to extract (or Q to quit): ").strip()
@@ -150,13 +164,17 @@ def choose_element_types():
     print("\nIFC element classes to extract.")
     print("Enter comma-separated IFC class names; press Enter for IfcSlab.")
     print("Examples: IfcSlab, IfcStairFlight, IfcRampFlight, IfcBuildingElementProxy")
-    raw = input("Element classes [IfcSlab]: ").strip()
+    raw = os.environ.get("BPA_IFC_ELEMENT_TYPES", "").strip()
+    if not raw:
+        raw = input("Element classes [IfcSlab]: ").strip()
     selected = [item.strip() for item in raw.split(",") if item.strip()] if raw else DEFAULT_ELEMENT_TYPES[:]
     return list(dict.fromkeys(selected))
 
 
 def choose_normal_threshold():
-    raw = input(f"Minimum upward-facing normal Z [{DEFAULT_MIN_UPWARD_NORMAL_Z}]: ").strip()
+    raw = os.environ.get("BPA_IFC_NORMAL_THRESHOLD", "").strip()
+    if not raw:
+        raw = input(f"Minimum upward-facing normal Z [{DEFAULT_MIN_UPWARD_NORMAL_Z}]: ").strip()
     if not raw:
         return DEFAULT_MIN_UPWARD_NORMAL_Z
     try:

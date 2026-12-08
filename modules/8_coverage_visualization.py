@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import os
 import re
 import traceback
 from collections import defaultdict
@@ -395,7 +396,7 @@ def save_categorical_map(
     if classification_overlay:
         from matplotlib.lines import Line2D
         legend_items.extend([
-            Line2D([0], [0], color="#00e5ff", linewidth=1.2, label="TRUE — approved IFC element boundary"),
+            Line2D([0], [0], color="#000000", linewidth=1.2, label="TRUE — approved IFC element boundary"),
             Line2D([0], [0], color="#777777", linewidth=1.0, linestyle="--", label="FALSE — excluded IFC element boundary"),
         ]) # type: ignore
 
@@ -437,7 +438,7 @@ def create_primary_coverage_map(rows, output_folder, classification_overlay=None
     save_categorical_map(
         rows,
         output_folder / "01_primary_coverage_50mm.png",
-        "B4 Target Floor — 50 mm Proximity Coverage",
+        "Approved Target Floor — 50 mm Proximity Coverage",
         "coverage_50mm",
         categories,
         colors,
@@ -545,7 +546,7 @@ def create_redundancy_map(rows, output_folder, classification_overlay=None):
     )
     if classification_overlay:
         legend_items.extend([
-            Line2D([0], [0], color="#00e5ff", linewidth=1.2, label="TRUE — approved element"),
+            Line2D([0], [0], color="#000000", linewidth=1.2, label="TRUE — approved element"),
             Line2D([0], [0], color="#777777", linewidth=1.0, linestyle="--", label="FALSE — excluded element"),
         ])
 
@@ -593,7 +594,7 @@ def create_sensitivity_maps(rows, output_folder, classification_overlay=None):
         save_categorical_map(
             rows,
             output_folder / f"03_sensitivity_{threshold}mm.png",
-            f"B4 Target Floor — {threshold} mm Proximity Threshold",
+            f"Approved Target Floor — {threshold} mm Proximity Threshold",
             field,
             categories,
             colors,
@@ -932,11 +933,11 @@ def main():
     root.withdraw()
 
     messagebox.showinfo(
-        "B4 Coverage Visualization",
+        "Coverage Visualization",
         "Select the target-specific calibration CSV."
     )
 
-    calibration_path = choose_file(
+    calibration_path = os.environ.get("BPA_VIS_CALIBRATION") or choose_file(
         "Select target surface calibration CSV",
         [("CSV files", "*.csv"), ("All files", "*.*")]
     )
@@ -944,36 +945,36 @@ def main():
     if not calibration_path:
         return
 
-    mask_path = choose_file(
-        "Select B4 target grid mask CSV",
+    mask_path = os.environ.get("BPA_VIS_MASK") or choose_file(
+        "Select target grid mask CSV",
         [("CSV files", "*.csv"), ("All files", "*.*")]
     )
 
     if not mask_path:
         return
 
-    mesh_path = choose_file(
-        "Select B4 floor surface mesh NPZ",
+    mesh_path = os.environ.get("BPA_VIS_MESH") or choose_file(
+        "Select IFC floor surface mesh NPZ",
         [("NPZ files", "*.npz"), ("All files", "*.*")]
     )
 
     if not mesh_path:
         return
 
-    classification_path = choose_file(
+    classification_path = os.environ.get("BPA_VIS_CLASSIFICATION") or choose_file(
         "Select reviewed surface_classification.csv (Cancel to skip IFC element outlines)",
         [("CSV files", "*.csv"), ("All files", "*.*")]
     )
     footprint_path = None
     if classification_path:
-        footprint_path = choose_file(
+        footprint_path = os.environ.get("BPA_VIS_FOOTPRINTS") or choose_file(
             "Select floor_element_footprints.geojson (or approved/excluded footprint GeoJSON)",
             [("GeoJSON files", "*.geojson *.json"), ("All files", "*.*")]
         )
         if not footprint_path:
             classification_path = None
 
-    output_folder = choose_folder(
+    output_folder = Path(os.environ["BPA_VIS_OUTPUT_DIR"]) if os.environ.get("BPA_VIS_OUTPUT_DIR") else choose_folder(
         "Select output folder for visualization results"
     )
 
@@ -984,7 +985,7 @@ def main():
 
     output_folder = (
         output_folder /
-        f"b4_spatial_qa_{timestamp}"
+        f"spatial_qa_{timestamp}"
     )
 
     output_folder.mkdir(
@@ -1124,6 +1125,7 @@ def main():
             f"{exc}\n\n"
             "See the terminal for the full error."
         )
+        raise
 
 
 if __name__ == "__main__":

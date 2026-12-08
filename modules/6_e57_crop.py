@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sys
 import time
 import traceback
@@ -57,6 +58,10 @@ OUTPUT_SUBFOLDER = "e57_cropped"
 
 
 def choose_file(title: str, filetypes):
+    env_key = "BPA_E57_PATH" if "E57" in title.upper() else "BPA_CROP_BOUNDARY"
+    configured = os.environ.get(env_key)
+    if configured:
+        return Path(configured)
     path = filedialog.askopenfilename(title=title, filetypes=filetypes)
     if not path:
         raise RuntimeError(f"No file selected: {title}")
@@ -64,6 +69,9 @@ def choose_file(title: str, filetypes):
 
 
 def choose_folder(title: str):
+    configured = os.environ.get("BPA_CROP_OUTPUT_ROOT")
+    if configured:
+        return Path(configured)
     path = filedialog.askdirectory(title=title, mustexist=True)
     if not path:
         raise RuntimeError(f"No folder selected: {title}")
@@ -87,7 +95,7 @@ def load_analysis_boundary(path: Path):
     if not geometries:
         raise ValueError("No valid geometries found in GeoJSON.")
 
-    # The expected input is b4_floor_union.geojson (one Polygon/MultiPolygon).
+    # The expected input is the approved target_footprint.geojson (one Polygon/MultiPolygon).
     # unary_union is used for safety if the file contains multiple features.
     from shapely.ops import unary_union
     boundary = unary_union(geometries)
@@ -113,7 +121,8 @@ def main():
     output_root = choose_folder("Select the project working/output folder")
 
     boundary = load_analysis_boundary(boundary_path)
-    buffered_boundary = boundary.buffer(BOUNDARY_BUFFER_M)
+    buffer_m = float(os.environ.get("BPA_CROP_BUFFER_M", BOUNDARY_BUFFER_M))
+    buffered_boundary = boundary.buffer(buffer_m)
 
     out_dir = output_root / OUTPUT_SUBFOLDER
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -125,7 +134,7 @@ def main():
     print(f"IFC boundary:     {boundary_path}")
     print(f"Output:           {out_dir}")
     print(f"Boundary area:    {boundary.area:,.3f} m2")
-    print(f"Buffer:           {BOUNDARY_BUFFER_M:.2f} m")
+    print(f"Buffer:           {buffer_m:.2f} m")
     print(f"Buffered area:    {buffered_boundary.area:,.3f} m2")
     print(f"Scan selection:   {SCAN_INDICES if SCAN_INDICES is not None else 'ALL'}")
     print()
@@ -269,7 +278,7 @@ def main():
         "processed_scan_count": len(indices),
         "boundary_geojson": str(boundary_path),
         "boundary_area_m2": float(boundary.area),
-        "buffer_m": float(BOUNDARY_BUFFER_M),
+        "buffer_m": float(buffer_m),
         "buffered_boundary_area_m2": float(buffered_boundary.area),
         "coordinate_note": (
             "XYZ values are written as float32 in the coordinate system returned "
